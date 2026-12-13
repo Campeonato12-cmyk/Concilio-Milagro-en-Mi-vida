@@ -1,0 +1,404 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil del líder o administrador de la iglesia.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "churchName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "currencySymbol": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "churchName", "currencySymbol", "createdAt", "updatedAt"]
+    },
+    "Visitor": {
+      "title": "Visitor",
+      "description": "Persona que llega por primera vez a la iglesia y su estado de consolidación.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "ageGroup": {
+          "type": "string",
+          "enum": ["Niño", "Adolescente", "Joven", "Adulto", "Adulto Mayor"]
+        },
+        "firstVisitDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "firstServiceType": {
+          "type": "string",
+          "enum": ["Culto de Viernes", "Culto de Domingo", "Jóvenes", "Grupos de Amigos", "Red de Líderes", "Especial"]
+        },
+        "invitedBy": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "assignedLeader": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "prayerRequest": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Nuevo", "En Seguimiento", "Consolidado", "Inactivo"]
+        },
+        "visitsCount": {
+          "type": "number"
+        },
+        "lastVisitDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "nextReminderDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "reminderDismissedAt": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "phone",
+        "email",
+        "ageGroup",
+        "firstVisitDate",
+        "firstServiceType",
+        "invitedBy",
+        "assignedLeader",
+        "prayerRequest",
+        "status",
+        "visitsCount",
+        "lastVisitDate",
+        "nextReminderDate",
+        "reminderDismissedAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Followup": {
+      "title": "Followup",
+      "description": "Registro de visita posterior o contacto de seguimiento pastoral.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visitorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "Visita Posterior - Viernes",
+            "Visita Posterior - Domingo",
+            "Llamada",
+            "Mensaje WhatsApp",
+            "Visita en Hogar",
+            "Grupo de Amigos",
+            "Jóvenes"
+          ]
+        },
+        "attendedService": {
+          "type": "boolean"
+        },
+        "leaderName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "visitorId", "date", "type", "attendedService", "leaderName", "notes", "createdAt"]
+    },
+    "WorshipService": {
+      "title": "WorshipService",
+      "description": "Registro de culto de viernes o domingo con asistencia de líderes, ofrendas y diezmos.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "dayType": {
+          "type": "string",
+          "enum": ["Viernes", "Domingo"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "preacher": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "totalAttendance": {
+          "type": "number"
+        },
+        "leadersCount": {
+          "type": "number"
+        },
+        "firstTimeVisitorsCount": {
+          "type": "number"
+        },
+        "offeringAmount": {
+          "type": "number"
+        },
+        "titheAmount": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "monthKey",
+        "dayType",
+        "title",
+        "preacher",
+        "totalAttendance",
+        "leadersCount",
+        "firstTimeVisitorsCount",
+        "offeringAmount",
+        "titheAmount",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChurchActivity": {
+      "title": "ChurchActivity",
+      "description": "Actividad especial mensual: Jóvenes, Grupos de Amigos, Red de Líderes o Especial.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^[0-9]{4}-[0-9]{2}$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Jóvenes", "Grupos de Amigos", "Red de Líderes", "Especial"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "responsibleLeader": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Planificada", "Confirmada", "Realizada", "Cancelada"]
+        },
+        "expectedAttendance": {
+          "type": "number"
+        },
+        "actualAttendance": {
+          "type": "number"
+        },
+        "leadersPresent": {
+          "type": "number"
+        },
+        "specialOffering": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "time",
+        "monthKey",
+        "category",
+        "title",
+        "responsibleLeader",
+        "location",
+        "status",
+        "expectedAttendance",
+        "actualAttendance",
+        "leadersPresent",
+        "specialOffering",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Configuración y perfil del líder o secretaría de la iglesia."
+    },
+    "/visitors/{visitorId}": {
+      "schema": { "$ref": "#/entities/Visitor" },
+      "description": "Registro de visitantes que llegan por primera vez."
+    },
+    "/followups/{followupId}": {
+      "schema": { "$ref": "#/entities/Followup" },
+      "description": "Historial de visitas posteriores y contactos de seguimiento pastoral."
+    },
+    "/services/{serviceId}": {
+      "schema": { "$ref": "#/entities/WorshipService" },
+      "description": "Registro de cultos de viernes y domingos con líderes, ofrendas y diezmos."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/ChurchActivity" },
+      "description": "Organización mensual de actividades de Jóvenes, Grupos de Amigos, Red de Líderes y Especiales."
+    }
+  }
+}

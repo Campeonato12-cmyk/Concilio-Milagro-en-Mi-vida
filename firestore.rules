@@ -1,0 +1,334 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'mrcrackc19@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOptionalDateStr(val) {
+      return val is string && val.size() <= 10 && (val == '' || (val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')));
+    }
+
+    function isMonthStr(val) {
+      return val is string && val.size() == 7 && val.matches('^[0-9]{4}-[0-9]{2}$');
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'churchName', 'currencySymbol', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'churchName', 'currencySymbol', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.churchName is string && data.churchName.size() <= 140
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 8
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVisitor(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'phone', 'email', 'ageGroup',
+          'firstVisitDate', 'firstServiceType', 'invitedBy', 'assignedLeader',
+          'prayerRequest', 'status', 'visitsCount', 'lastVisitDate',
+          'nextReminderDate', 'reminderDismissedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'phone', 'email', 'ageGroup',
+          'firstVisitDate', 'firstServiceType', 'invitedBy', 'assignedLeader',
+          'prayerRequest', 'status', 'visitsCount', 'lastVisitDate',
+          'nextReminderDate', 'reminderDismissedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (isAdmin() || data.ownerId == request.auth.uid)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.phone is string && data.phone.size() <= 40
+        && data.email is string && data.email.size() <= 120
+        && data.ageGroup in ['Niño', 'Adolescente', 'Joven', 'Adulto', 'Adulto Mayor']
+        && isDateStr(data.firstVisitDate)
+        && data.firstServiceType in ['Culto de Viernes', 'Culto de Domingo', 'Jóvenes', 'Grupos de Amigos', 'Red de Líderes', 'Especial']
+        && data.invitedBy is string && data.invitedBy.size() <= 120
+        && data.assignedLeader is string && data.assignedLeader.size() <= 120
+        && data.prayerRequest is string && data.prayerRequest.size() <= 500
+        && data.status in ['Nuevo', 'En Seguimiento', 'Consolidado', 'Inactivo']
+        && data.visitsCount is int && data.visitsCount >= 1 && data.visitsCount <= 10000
+        && isDateStr(data.lastVisitDate)
+        && isOptionalDateStr(data.nextReminderDate)
+        && isOptionalDateStr(data.reminderDismissedAt)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFollowup(data) {
+      return data.keys().hasAll(['ownerId', 'visitorId', 'date', 'type', 'attendedService', 'leaderName', 'notes', 'createdAt'])
+        && data.keys().hasOnly(['ownerId', 'visitorId', 'date', 'type', 'attendedService', 'leaderName', 'notes', 'createdAt'])
+        && isValidId(data.ownerId)
+        && (isAdmin() || data.ownerId == request.auth.uid)
+        && isValidId(data.visitorId)
+        && isDateStr(data.date)
+        && data.type in [
+          'Visita Posterior - Viernes',
+          'Visita Posterior - Domingo',
+          'Llamada',
+          'Mensaje WhatsApp',
+          'Visita en Hogar',
+          'Grupo de Amigos',
+          'Jóvenes'
+        ]
+        && data.attendedService is bool
+        && data.leaderName is string && data.leaderName.size() <= 120
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidWorshipService(data) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'monthKey', 'dayType', 'title', 'preacher',
+          'totalAttendance', 'leadersCount', 'firstTimeVisitorsCount',
+          'offeringAmount', 'titheAmount', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'monthKey', 'dayType', 'title', 'preacher',
+          'totalAttendance', 'leadersCount', 'firstTimeVisitorsCount',
+          'offeringAmount', 'titheAmount', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (isAdmin() || data.ownerId == request.auth.uid)
+        && isDateStr(data.date)
+        && isMonthStr(data.monthKey)
+        && data.dayType in ['Viernes', 'Domingo']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.preacher is string && data.preacher.size() <= 120
+        && isNonNegNumber(data.totalAttendance)
+        && isNonNegNumber(data.leadersCount)
+        && isNonNegNumber(data.firstTimeVisitorsCount)
+        && isNonNegNumber(data.offeringAmount)
+        && isNonNegNumber(data.titheAmount)
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChurchActivity(data) {
+      return data.keys().hasAll([
+          'ownerId', 'date', 'time', 'monthKey', 'category', 'title',
+          'responsibleLeader', 'location', 'status', 'expectedAttendance',
+          'actualAttendance', 'leadersPresent', 'specialOffering', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'date', 'time', 'monthKey', 'category', 'title',
+          'responsibleLeader', 'location', 'status', 'expectedAttendance',
+          'actualAttendance', 'leadersPresent', 'specialOffering', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && (isAdmin() || data.ownerId == request.auth.uid)
+        && isDateStr(data.date)
+        && data.time is string && data.time.size() <= 10
+        && isMonthStr(data.monthKey)
+        && data.category in ['Jóvenes', 'Grupos de Amigos', 'Red de Líderes', 'Especial']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.responsibleLeader is string && data.responsibleLeader.size() <= 120
+        && data.location is string && data.location.size() <= 120
+        && data.status in ['Planificada', 'Confirmada', 'Realizada', 'Cancelada']
+        && isNonNegNumber(data.expectedAttendance)
+        && isNonNegNumber(data.actualAttendance)
+        && isNonNegNumber(data.leadersPresent)
+        && isNonNegNumber(data.specialOffering)
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins (read-only for verified self check; never client-writable)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isOwner(adminId);
+      allow list, create, update, delete: if false;
+    }
+
+    // User Profiles
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isValidUserProfile(incoming())
+        && (isOwner(userId) || isAdmin())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'churchName', 'currencySymbol', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // Visitors (First-time members & follow-up status)
+    match /visitors/{visitorId} {
+      allow get: if isValidId(visitorId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(visitorId)
+        && isVerified()
+        && isValidVisitor(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(visitorId)
+        && isVerified()
+        && isValidVisitor(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Action: Update visitor profile fields
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'fullName', 'phone', 'email', 'ageGroup', 'firstVisitDate',
+            'firstServiceType', 'invitedBy', 'assignedLeader', 'prayerRequest',
+            'status', 'nextReminderDate', 'updatedAt'
+          ]) ||
+          // Action: Sync follow-up visit count & reminder status
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'visitsCount', 'lastVisitDate', 'status', 'nextReminderDate', 'reminderDismissedAt', 'updatedAt'
+          ]) ||
+          // Action: Update consolidation status or dismiss reminder
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'nextReminderDate', 'reminderDismissedAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(visitorId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Followups (Subsequent visits & pastoral contact history)
+    match /followups/{followupId} {
+      allow get: if isValidId(followupId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(followupId)
+        && isVerified()
+        && isValidFollowup(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/visitors/$(incoming().visitorId))
+        && get(/databases/$(database)/documents/visitors/$(incoming().visitorId)).data.ownerId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/visitors/$(incoming().visitorId)).data.updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(followupId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Worship Services (Viernes & Domingos)
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(serviceId)
+        && isVerified()
+        && isValidWorshipService(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(serviceId)
+        && isVerified()
+        && isValidWorshipService(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          // Action: Edit service attendance & financial totals
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'monthKey', 'dayType', 'title', 'preacher',
+            'totalAttendance', 'leadersCount', 'firstTimeVisitorsCount',
+            'offeringAmount', 'titheAmount', 'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(serviceId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Church Activities (Jóvenes, Grupos de Amigos, Red de Líderes, Especial)
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(activityId)
+        && isVerified()
+        && isValidChurchActivity(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(activityId)
+        && isVerified()
+        && isValidChurchActivity(incoming())
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            !(existing().status in ['Realizada', 'Cancelada']) && (
+              // Action: Edit planned activity details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'date', 'time', 'monthKey', 'category', 'title',
+                'responsibleLeader', 'location', 'status', 'expectedAttendance', 'notes', 'updatedAt'
+              ]) ||
+              // Action: Confirm or record execution outcome
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'actualAttendance', 'leadersPresent', 'specialOffering', 'notes', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isValidId(activityId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

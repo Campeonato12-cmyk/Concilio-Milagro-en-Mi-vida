@@ -1,0 +1,8 @@
+{
+  "name": "Senda Pastoral",
+  "description": "Sistema de gestión pastoral para registro de nuevos visitantes, seguimiento con recordatorios automáticos, control de cultos de viernes y domingos, ofrendas, diezmos, agenda mensual y reportes estadísticos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
